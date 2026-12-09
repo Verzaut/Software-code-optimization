@@ -8,16 +8,21 @@ namespace RefactoringExample
 {
     public class Logger
     {
+        private static string FormatMessage(string message)
+        {
+            return $"[LOG] {DateTime.UtcNow:o}: {message}";
+        }
+
         public void logToConsole(string message)
         {
-            Console.WriteLine($"[LOG] {DateTime.UtcNow.ToString("o")}: {message}");
+            Console.WriteLine(FormatMessage(message));
         }
 
         public void logToFile(string message)
         {
             try
             {
-                File.AppendAllText("app.log", $"[LOG] {DateTime.UtcNow.ToString("o")}: {message}\n");
+                File.AppendAllText("app.log", FormatMessage(message) + "\n");
             }
             catch (Exception)
             {
@@ -29,6 +34,24 @@ namespace RefactoringExample
         {
             logToConsole(message);
             logToFile(message);
+        }
+    }
+
+    public static class RequestHandler
+    {
+        public static void Handle(HttpListenerContext context, Logger logger)
+        {
+            var request = context.Request;
+            var response = context.Response;
+
+            logger.logToConsole($"Request received: {request.Url}");
+
+            byte[] buffer = Encoding.UTF8.GetBytes("Hello World");
+            response.ContentLength64 = buffer.Length;
+            using (Stream output = response.OutputStream)
+            {
+                output.Write(buffer, 0, buffer.Length);
+            }
         }
     }
 
@@ -47,49 +70,51 @@ namespace RefactoringExample
 
         public void startServer()
         {
+            HttpListener listener = CreateListener();
+            if (!TryStartListener(listener))
+                return;
+
+            this.logger.Log($"Server started at {this.ServerHost}:{this.ServerPort}");
+
+            StartHeartbeat();
+            RunRequestLoop(listener);
+        }
+
+        private HttpListener CreateListener()
+        {
             HttpListener listener = new HttpListener();
             string prefix = $"http://{this.ServerHost}:{this.ServerPort}/";
             listener.Prefixes.Add(prefix);
+            return listener;
+        }
 
+        private bool TryStartListener(HttpListener listener)
+        {
             try
             {
                 listener.Start();
+                return true;
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine(ex.Message);
-                return;
+                return false;
             }
+        }
 
-            this.logger.Log($"Server started at {this.ServerHost}:{this.ServerPort}");
+        private void StartHeartbeat()
+        {
+            Timer timer = new Timer(
+                state => { this.logger.logToConsole("Server heartbeat"); },
+                null, 60000, 60000);
+        }
 
-            if (false)
-            {
-                Console.WriteLine("This will never be printed");
-            }
-
-            Timer timer = new Timer(state =>
-            {
-                this.logger.logToConsole("Server heartbeat");
-            }, null, 60000, 60000);
-
-            // серверный цикл (упрощённый)
+        private void RunRequestLoop(HttpListener listener)
+        {
             while (true)
             {
                 var context = listener.GetContext();
-                var req = context.Request;
-                var res = context.Response;
-
-                // обработка запроса
-                this.logger.logToConsole($"Request received: {req.Url}");
-
-                string responseString = "Hello World";
-                byte[] buffer = Encoding.UTF8.GetBytes(responseString);
-                res.ContentLength64 = buffer.Length;
-                using (Stream output = res.OutputStream)
-                {
-                    output.Write(buffer, 0, buffer.Length);
-                }
+                RequestHandler.Handle(context, this.logger);
             }
         }
     }
@@ -109,7 +134,7 @@ namespace RefactoringExample
             }
         }
     }
-    
+
     public static class MiddlewareApplier
     {
         public static void applyMiddleware(Server server)
@@ -117,30 +142,34 @@ namespace RefactoringExample
             // ... применение middleware
         }
     }
-    
+
     public static class Program
     {
         public static void Main(string[] args)
         {
-            // загружаем конфиг
             ConfigLoader.loadConfig();
 
-            // создаём сервер на localhost:8080
             var server = new Server(8080, "localhost");
-
             MiddlewareApplier.applyMiddleware(server);
 
-            Thread serverThread = new Thread(() =>
-            {
-                server.startServer();
-            });
-            serverThread.IsBackground = true;
-            serverThread.Start();
-
-            // даём серверу немного времени на запуск
+            StartServerInBackground(server);
             Thread.Sleep(500);
 
-            // минимальное тестирование: делаем простой HTTP GET запрос к серверу
+            RunSmokeTest();
+            Thread.Sleep(2000);
+
+            Console.WriteLine("Main finished. Server may still be running in background thread.");
+        }
+
+        private static void StartServerInBackground(Server server)
+        {
+            Thread serverThread = new Thread(() => { server.startServer(); });
+            serverThread.IsBackground = true;
+            serverThread.Start();
+        }
+
+        private static void RunSmokeTest()
+        {
             try
             {
                 var request = (HttpWebRequest)WebRequest.Create("http://localhost:8080/");
@@ -158,11 +187,6 @@ namespace RefactoringExample
             {
                 Console.Error.WriteLine($"Test request failed: {ex.Message}");
             }
-
-            Thread.Sleep(2000);
-
-            Console.WriteLine("Main finished. Server may still be running in background thread.");
         }
     }
 }
-
