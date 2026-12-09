@@ -13,12 +13,12 @@ namespace RefactoringExample
             return $"[LOG] {DateTime.UtcNow:o}: {message}";
         }
 
-        public void logToConsole(string message)
+        public void LogToConsole(string message)
         {
             Console.WriteLine(FormatMessage(message));
         }
 
-        public void logToFile(string message)
+        public void LogToFile(string message)
         {
             try
             {
@@ -32,8 +32,8 @@ namespace RefactoringExample
 
         public void Log(string message)
         {
-            logToConsole(message);
-            logToFile(message);
+            LogToConsole(message);
+            LogToFile(message);
         }
     }
 
@@ -44,7 +44,7 @@ namespace RefactoringExample
             var request = context.Request;
             var response = context.Response;
 
-            logger.logToConsole($"Request received: {request.Url}");
+            logger.LogToConsole($"Request received: {request.Url}");
 
             byte[] buffer = Encoding.UTF8.GetBytes("Hello World");
             response.ContentLength64 = buffer.Length;
@@ -68,7 +68,7 @@ namespace RefactoringExample
             this.logger = new Logger();
         }
 
-        public void startServer()
+        public void StartServer()
         {
             HttpListener listener = CreateListener();
             if (!TryStartListener(listener))
@@ -105,7 +105,7 @@ namespace RefactoringExample
         private void StartHeartbeat()
         {
             Timer timer = new Timer(
-                state => { this.logger.logToConsole("Server heartbeat"); },
+                state => { this.logger.LogToConsole("Server heartbeat"); },
                 null, 60000, 60000);
         }
 
@@ -121,7 +121,7 @@ namespace RefactoringExample
 
     public static class ConfigLoader
     {
-        public static void loadConfig()
+        public static void LoadConfig()
         {
             try
             {
@@ -137,7 +137,7 @@ namespace RefactoringExample
 
     public static class MiddlewareApplier
     {
-        public static void applyMiddleware(Server server)
+        public static void ApplyMiddleware(Server server)
         {
             // ... применение middleware
         }
@@ -147,10 +147,10 @@ namespace RefactoringExample
     {
         public static void Main(string[] args)
         {
-            ConfigLoader.loadConfig();
+            ConfigLoader.LoadConfig();
 
             var server = new Server(8080, "localhost");
-            MiddlewareApplier.applyMiddleware(server);
+            MiddlewareApplier.ApplyMiddleware(server);
 
             StartServerInBackground(server);
             Thread.Sleep(500);
@@ -163,7 +163,7 @@ namespace RefactoringExample
 
         private static void StartServerInBackground(Server server)
         {
-            Thread serverThread = new Thread(() => { server.startServer(); });
+            Thread serverThread = new Thread(() => { server.StartServer(); });
             serverThread.IsBackground = true;
             serverThread.Start();
         }
