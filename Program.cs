@@ -24,6 +24,12 @@ namespace RefactoringExample
                 Console.Error.WriteLine("Failed to write to log file");
             }
         }
+
+        public void Log(string message)
+        {
+            logToConsole(message);
+            logToFile(message);
+        }
     }
 
     public class Server
@@ -55,8 +61,7 @@ namespace RefactoringExample
                 return;
             }
 
-            this.logger.logToConsole($"Server started at {this.ServerHost}:{this.ServerPort}");
-            this.logger.logToFile($"Server started at {this.ServerHost}:{this.ServerPort}");
+            this.logger.Log($"Server started at {this.ServerHost}:{this.ServerPort}");
 
             if (false)
             {
